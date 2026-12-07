@@ -51,22 +51,29 @@ def run_agent_memory_task(
             raise ValueError(f"用例 {case_id}，无法识别的用例schema")
 
         if use_offline_model_response:
-            # 模式A：离线调试
+            #模式A：离线调试
             if "gold_memory" in case:
                 if "model_response" not in case:
-                    raise RuntimeError(f"[{case_id}] use_dataset_model_response=True，gold_memory用例缺少model_response字段")
+                    raise RuntimeError(
+                        f"[{case_id}] use_dataset_model_response=True，gold_memory用例缺少model_response字段")
                 model_output = case["model_response"]
                 print(f"ℹ️ [{case_id}] OFFLINE MODE: use dataset model_response, skip LLM call")
 
-                # 组装judge请求，调用裁判模型
-                judge_prompt = JUDGE_PROMPT_TPL.format(
-                    gold_memory_content=case["gold_memory"],
-                    model_output_content=model_output
-                )
-                judge_messages = [{"role": "user", "content": judge_prompt}]
-                judge_raw = executor.call_model(judge_messages).strip().lower()
                 valid_labels = {"recall", "confuse", "forget", "hallucinate"}
-                judge_label = judge_raw if judge_raw in valid_labels else "judge_parse_fail"
+                # 新增：优先使用数据集预设judge标签，跳过裁判模型调用
+                if "expected_judge_label" in case and case["expected_judge_label"] in valid_labels:
+                    judge_label = case["expected_judge_label"]
+                    print(
+                        f"ℹ️ [{case_id}] OFFLINE‑JUDGE: use dataset expected_judge_label={judge_label}, skip judge‑LLM")
+                else:
+                    # 无预设标签，回退调用裁判模型
+                    judge_prompt = JUDGE_PROMPT_TPL.format(
+                        gold_memory_content=case["gold_memory"],
+                        model_output_content=model_output
+                    )
+                    judge_messages = [{"role": "user", "content": judge_prompt}]
+                    judge_raw = executor.call_model(judge_messages).strip().lower()
+                    judge_label = judge_raw if judge_raw in valid_labels else "judge_parse_fail"
 
                 item = {
                     "id": case_id,
@@ -77,6 +84,7 @@ def run_agent_memory_task(
                 }
                 eval_input_list.append(item)
                 traj_map[case_id] = item
+
             else:
                 # turns多轮用例，离线模式直接跳过，不加入评测列表
                 print(f"ℹ️ [{case_id}] OFFLINE MODE: skip multi‑turn case(no model_response in dataset)")
