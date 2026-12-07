@@ -46,4 +46,12 @@ tasks:
     evaluators: [ harness ]
     output_prefix: harness
 
+  agent-memory:
+    description: Agent记忆能力评测
+    dataset: agent-memory
+    evaluators: [ agent-memory ]
+    output_prefix: agent-memory
+    use_dataset_model_response: false
+
+
 

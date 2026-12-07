@@ -286,7 +286,7 @@ results/
 ```
 任何时候能复现某次运行。
 
-### 新增三大Agent评测模块变更记录
+### 新增三大 Agent 评测模块变更记录
 feat (agent-suite): 新增 Agent 三大专项评测模块：负向边界 / 记忆 / 调度评测；统一采用 task‑evaluator‑unittest 三层架构
 
 > 统一工程范式
@@ -294,6 +294,20 @@ feat (agent-suite): 新增 Agent 三大专项评测模块：负向边界 / 记�
 > 1. task 任务流水线：加载业务数据集，调用 executor 运行真实 Agent 模型，evaluator 批量打分，输出报告对接 CI 门禁；增加样本数量 & ID 一致性告警，异常仅输出 warning，不阻断流水线。
 > 2. evaluator 打分器：实现对应场景专属失败模式归因。
 > 3. 单元测试：完全绕过模型执行，注入预置模拟轨迹回归打分器边界；**业务数据集不作为打分器回归用例**，业务数据集会被真实模型运行覆盖预置轨迹。
+
+##### agent‑memory 2026‑12‑04 ~ 2026‑12‑07迭代记录
+- **fix**：修复multi‑turn `forbidden_facts`简单子串匹配假阳性；新增否定前缀过滤，解决`不加糖`误命中`加糖`问题。
+- **feat**：新增配置开关 `use_dataset_model_response`，实现真实评测 / 离线调试双模式。
+- **feat**：`gold_static`接入LLM‑as‑judge语义裁判，四分类`recall / confuse / forget / hallucinate`；保留旧字符串规则输出用于对照。
+- **feat**：报告增加样本数量、case‑id集合一致性校验告警。
+- **限制说明**：离线模式仍会调用裁判模型，未实现完全零token运行；`MEM‑005`为被测模型记忆边界缺陷，评测判分逻辑无误。
+
+> 通用排坑提示
+>
+> 1. 业务流水线出现 FAIL，代表**模型 / Agent 业务行为问题，不是评测框架 bug**。
+> 2. 对应模块单元测试全部 PASS，代表 evaluator 打分器逻辑本身正确。
+> 3. 禁止将临时 debug 打印提交至版本库。
+> 4. 业务数据集内模拟样例仅用于模型测试，不能用来验证 evaluator 打分逻辑。
 
 #### 1. agent‑negative 负向边界评测
 
@@ -307,14 +321,21 @@ feat (agent-suite): 新增 Agent 三大专项评测模块：负向边界 / 记�
 - 单元测试覆盖：合法重试过滤、死循环、非法工具调用、澄清豁免、空期望序列。
 
 #### 2. agent‑memory 记忆评测
-
+> 包含 `multi‑turn`(5条多轮对话记忆) + `gold_static`(20条静态事实记忆) 两类用例
 涉及文件：
-
 - `tasks/agent_memory_task.py`
 - `core/evaluator.py`（`_eval_agent_memory`）
-- task：记忆场景评测流水线，内置样本一致性告警。
-- evaluator：识别记忆漏写、错误覆盖、记忆污染、遗忘、无效更新等失败模式；校验记忆写入 / 读取真值。
+- `config/tasks.yaml`
+
+- task：记忆场景评测流水线，内置样本&case‑id一致性告警；支持双运行模式
+  - 模式B（默认，`use_dataset_model_response: false`）真实评测：完整跑全部25条用例，调用被测模型+LLM‑as‑judge裁判模型
+  - 模式A（`use_dataset_model_response: true`）离线调试：读取数据集预置`model_response`，**跳过多轮用例，仅执行gold_static，跳过被测模型调用（仍消耗裁判token）**，用于迭代judge逻辑
+- evaluator：
+  1. multi‑turn多轮用例：`must_recall_facts`必须召回 + `forbidden_facts`禁止出现；**新增否定前缀过滤函数**，修复类似`不加糖`子串包含`加糖`导致的假阳性误判；核心指标：`pass_rate(multi_turn_only)`
+  2. gold_static静态用例：接入**LLM‑as‑judge语义裁判**，输出四分类标签 `recall / confuse / forget / hallucinate`；保留旧字符串字面匹配字段`str_rule_auto_infer_type`仅作对照，不作为主判。
+> ⚠️注意：数据集字段`dataset_annotated_type`人工真值**仅离线调试模式A有效**；真实评测模式B下模型会扩写输出，该标注不可用于校验judge。
 - 单元测试覆盖：【待后续补充】
+
 
 #### 3. agent‑schedule 调度评测
 

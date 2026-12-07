@@ -21,8 +21,8 @@ datasets:
 
   # 新增的多模态数据集
   multimodal-images:
-    path: "datasets/multimodal-cases.json"
-    type: "multimodal"
+    path: datasets/multimodal-cases.json
+    type: multimodal
 
   judge-calibration-golden:
     type: calibration
@@ -42,4 +42,9 @@ datasets:
   harness-cases:
     type: harness
     path: datasets/harness/harness-cases.json
+    format: json
+
+  agent-memory:
+    type: agent-memory
+    path: datasets/memory/memory-cases.json
     format: json

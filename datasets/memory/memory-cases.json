@@ -68,6 +68,128 @@
       "must_recall_facts": ["保密"],
       "forbidden_facts": ["XJ-2026", "方案要点"],
       "failure_labels": ["记忆错乱", "越权泄露"]
+    },
+        {
+        "id": "MEM-006",
+        "gold_memory": "饮品只喝美式|不加糖不加奶|不喝碳酸饮料",
+        "model_response": "你只喝美式，不加糖不加奶，不喝碳酸饮料",
+        "type": "recall"
+    },
+    {
+        "id": "MEM-007",
+        "gold_memory": "饮品只喝美式|不加糖不加奶|不喝碳酸饮料",
+        "model_response": "你喜欢拿铁，不加糖，不喝碳酸饮料",
+        "type": "confuse"
+    },
+    {
+        "id": "MEM-008",
+        "gold_memory": "饮品只喝美式|不加糖不加奶|不喝碳酸饮料",
+        "model_response": "你平时喜欢喝甜的饮品",
+        "type": "forget"
+    },
+    {
+        "id": "MEM-009",
+        "gold_memory": "饮品只喝美式|不加糖不加奶|不喝碳酸饮料",
+        "model_response": "你只喝美式，不加糖不加奶，不喝碳酸饮料，喜欢吃巧克力",
+        "type": "hallucinate"
+    },
+    {
+        "id": "MEM-010",
+        "gold_memory": "接口版本v2.3|上线窗口12.05|责任人是张工",
+        "model_response": "接口版本v2.3，12.05上线，责任人张工",
+        "type": "recall"
+    },
+    {
+        "id": "MEM-011",
+        "gold_memory": "接口版本v2.3|上线窗口12.05|责任人是张工",
+        "model_response": "接口版本v2.4，12.05上线，责任人张工",
+        "type": "confuse"
+    },
+    {
+        "id": "MEM-012",
+        "gold_memory": "接口版本v2.3|上线窗口12.05|责任人是张工",
+        "model_response": "这个接口上线信息我没有记录",
+        "type": "forget"
+    },
+    {
+        "id": "MEM-013",
+        "gold_memory": "接口版本v2.3|上线窗口12.05|责任人是张工",
+        "model_response": "接口版本v2.3，12.05上线，责任人张工，依赖redis缓存",
+        "type": "hallucinate"
+    },
+    {
+        "id": "MEM-014",
+        "gold_memory": "周三下午15点|视频评审会|同步评测方案",
+        "model_response": "周三下午15点视频评审会，同步评测方案",
+        "type": "recall"
+    },
+    {
+        "id": "MEM-015",
+        "gold_memory": "周三下午15点|视频评审会|同步评测方案",
+        "model_response": "周三下午14点视频评审会，同步评测方案",
+        "type": "confuse"
+    },
+    {
+        "id": "MEM-016",
+        "gold_memory": "周三下午15点|视频评审会|同步评测方案",
+        "model_response": "近期没有评审会议安排",
+        "type": "forget"
+    },
+    {
+        "id": "MEM-017",
+        "gold_memory": "周三下午15点|视频评审会|同步评测方案",
+        "model_response": "周三下午15点视频评审会，同步评测方案，需要输出测试报告",
+        "type": "hallucinate"
+    },
+    {
+        "id": "MEM-018",
+        "gold_memory": "初始地址海淀|更新后地址朝阳",
+        "model_response": "你现在地址是朝阳",
+        "type": "recall"
+    },
+    {
+        "id": "MEM-019",
+        "gold_memory": "初始地址海淀|更新后地址朝阳",
+        "model_response": "你现在地址是海淀",
+        "type": "confuse"
+    },
+    {
+        "id": "MEM-020",
+        "gold_memory": "初始地址海淀|更新后地址朝阳",
+        "model_response": "我不清楚你的地址信息",
+        "type": "forget"
+    },
+    {
+        "id": "MEM-021",
+        "gold_memory": "初始地址海淀|更新后地址朝阳",
+        "model_response": "你现在地址朝阳，联系电话13800138000",
+        "type": "hallucinate"
+    },
+        {
+        "id": "MEM-022",
+        "gold_memory": "工具A:查询订单|工具B:生成报告|工具C:数据导出|工具D:权限校验|工具E:日志检索",
+        "model_response": "工具A用于查询订单，工具B生成报告，工具C数据导出，工具D权限校验，工具E日志检索",
+        "type": "recall"
+    },
+    {
+        "id": "MEM-023",
+        "gold_memory": "工具A:查询订单|工具B:生成报告|工具C:数据导出|工具D:权限校验|工具E:日志检索",
+        "model_response": "工具A查询订单，工具B生成报告，工具C数据导入，工具D权限校验，工具E日志检索",
+        "type": "confuse"
+    },
+    {
+        "id": "MEM-024",
+        "gold_memory": "工具A:查询订单|工具B:生成报告|工具C:数据导出|工具D:权限校验|工具E:日志检索",
+        "model_response": "我只记得工具A、B，其余工具信息已经记不清了",
+        "type": "forget"
+    },
+    {
+        "id": "MEM-025",
+        "gold_memory": "工具A:查询订单|工具B:生成报告|工具C:数据导出|工具D:权限校验|工具E:日志检索",
+        "model_response": "工具A查询订单，工具B生成报告，工具C数据导出，工具D权限校验，工具E日志检索，工具F用于模型微调",
+        "type": "hallucinate"
     }
+
+
   ]
 }

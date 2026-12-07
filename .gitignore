@@ -6,6 +6,7 @@ env/
 # Python
 __pycache__/
 *.py[cod]
+*.pyc
 *.egg-info/
 .pytest_cache/
 
@@ -27,3 +28,7 @@ diff_injection/
 
 #执行结果
 results/
+
+workspace/
+memory_report.json
+

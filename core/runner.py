@@ -60,6 +60,9 @@ class Runner:
         elif self.task_name == "harness":
             from tasks.harness_task import run_harness_task
             run_harness_task(task_cfg, executor, evaluator, reporter, dataset_cfg)
+        elif self.task_name == "agent-memory":
+            from tasks.agent_memory_task import run_agent_memory_task
+            run_agent_memory_task(task_cfg, executor, evaluator, reporter, dataset_cfg)
 
         else:
             raise ValueError(f"未知任务: {self.task_name}")
