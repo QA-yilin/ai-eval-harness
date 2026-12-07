@@ -51,7 +51,7 @@ tasks:
     dataset: agent-memory
     evaluators: [ agent-memory ]
     output_prefix: agent-memory
-    use_dataset_model_response: false
+    use_dataset_model_response: true
 
 
 

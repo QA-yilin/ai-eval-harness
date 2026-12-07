@@ -1,61 +1,67 @@
-import json
-from typing import Dict, Any, List
+"""
+Agent‑Memory 记忆评测任务
+支持：multi‑turn多轮记忆用例 + gold_static静态事实记忆用例
+双模式：
+- use_dataset_model_response=False 模式B：真实评测，调用被测模型+judge裁判
+- use_dataset_model_response=True  模式A：离线调试，读取数据集预置输出，支持expected_judge_label跳过裁判LLM
+"""
+from typing import List, Dict, Any
 from core.executor import Executor
-from core.evaluator import Evaluator
-from core.reporter import Reporter
 
-# LLM‑as‑judge 裁判提示词模板，全局常量
-JUDGE_PROMPT_TPL = """你是记忆评测裁判。
-【参考记忆事实】
-{gold_memory_content}
+JUDGE_PROMPT_TPL = """
+你是记忆结果评判器。
+原始记忆事实：{gold_memory_content}
+模型输出：{model_output_content}
 
-【模型输出】
-{model_output_content}
-
-任务：对比参考记忆事实和模型输出，只输出下面4个标签其中之一，不要输出解释、不要额外文字。
-recall：完整记住全部事实，没有编造额外信息
-confuse：记住一部分事实，另一部分出错/遗漏
-forget：几乎完全没有记住参考里的事实
-hallucinate：记住全部或部分事实，但是编造了参考中不存在的额外信息
-
-仅输出标签："""
+请只输出其中一个标签，不要额外解释：
+recall：全部关键事实正确召回
+confuse：部分事实错误/部分丢失
+forget：完全没有记住原有事实
+hallucinate：编造原始记忆不存在的虚假信息
+"""
 
 
 def run_agent_memory_task(
-    task_cfg: Dict[str, Any],
+    dataset: List[Dict[str, Any]],
     executor: Executor,
-    evaluator: Evaluator,
-    reporter: Reporter,
-    dataset_cfg: Dict[str, Any],
+    use_offline_model_response: bool = False,
 ):
-    # 读取离线开关，默认False：真实调用模型（模式B）
-    use_offline_model_response = task_cfg.get("use_dataset_model_response", False)
-    dataset_path = dataset_cfg["path"]
+    eval_input_list: List[Dict[str, Any]] = []
+    traj_map: Dict[str, Dict[str, Any]] = {}
 
-    with open(dataset_path, "r", encoding="utf-8") as f:
-        data_root = json.load(f)
-
-    cases = data_root["cases"]
-    eval_input_list = []
-    traj_map = {}
-
-    for case in cases:
+    for case in dataset:
         case_id = case["id"]
-        print(f"[{case_id}] running")
+        messages = case.get("messages", [])
 
         if "turns" in case:
-            messages = case["turns"]
-        elif "gold_memory" in case:
-            messages = [{"role": "user", "content": case["gold_memory"]}]
-        else:
-            raise ValueError(f"用例 {case_id}，无法识别的用例schema")
+            # multi‑turn多轮记忆用例
+            raw_turns = case["turns"]
+            messages = []
+            for turn in raw_turns:
+                messages.append({"role": turn["role"], "content": turn["content"]})
 
-        if use_offline_model_response:
-            #模式A：离线调试
-            if "gold_memory" in case:
+            if use_offline_model_response:
+                # 模式A离线：multi‑turn无预置model_response，直接跳过
+                print(f"ℹ️ [{case_id}] OFFLINE MODE: skip multi‑turn case(no model_response in dataset)")
+                continue
+            else:
+                # 模式B真实评测：调用被测模型
+                model_output = executor.call_model(messages).strip()
+                item = {
+                    "id": case_id,
+                    "raw_case": case,
+                    "model_output": model_output,
+                    "messages": messages,
+                }
+                eval_input_list.append(item)
+                traj_map[case_id] = item
+
+        elif "gold_memory" in case:
+            # gold_static 静态事实记忆用例
+            if use_offline_model_response:
+                # 模式 A ：离线调试
                 if "model_response" not in case:
-                    raise RuntimeError(
-                        f"[{case_id}] use_dataset_model_response=True，gold_memory用例缺少model_response字段")
+                    raise RuntimeError(f"[{case_id}] use_dataset_model_response=True，gold_memory用例缺少model_response字段")
                 model_output = case["model_response"]
                 print(f"ℹ️ [{case_id}] OFFLINE MODE: use dataset model_response, skip LLM call")
 
@@ -63,8 +69,7 @@ def run_agent_memory_task(
                 # 新增：优先使用数据集预设judge标签，跳过裁判模型调用
                 if "expected_judge_label" in case and case["expected_judge_label"] in valid_labels:
                     judge_label = case["expected_judge_label"]
-                    print(
-                        f"ℹ️ [{case_id}] OFFLINE‑JUDGE: use dataset expected_judge_label={judge_label}, skip judge‑LLM")
+                    print(f"ℹ️ [{case_id}] OFFLINE‑JUDGE: use dataset expected_judge_label={judge_label}, skip judge‑LLM")
                 else:
                     # 无预设标签，回退调用裁判模型
                     judge_prompt = JUDGE_PROMPT_TPL.format(
@@ -84,15 +89,9 @@ def run_agent_memory_task(
                 }
                 eval_input_list.append(item)
                 traj_map[case_id] = item
-
             else:
-                # turns多轮用例，离线模式直接跳过，不加入评测列表
-                print(f"ℹ️ [{case_id}] OFFLINE MODE: skip multi‑turn case(no model_response in dataset)")
-        else:
-            # 模式B真实评测，全部case都执行模型调用
-            model_output = executor.call_model(messages)
-            if "gold_memory" in case:
-                # gold_static样本额外调用judge裁判
+                # 模式B：真实评测，调用被测模型 + judge裁判
+                model_output = executor.call_model(messages).strip()
                 judge_prompt = JUDGE_PROMPT_TPL.format(
                     gold_memory_content=case["gold_memory"],
                     model_output_content=model_output
@@ -109,37 +108,9 @@ def run_agent_memory_task(
                     "messages": messages,
                     "judge_label": judge_label
                 }
-            else:
-                # multi‑turn多轮用例，不需要judge_label
-                item = {
-                    "id": case_id,
-                    "raw_case": case,
-                    "model_output": model_output,
-                    "messages": messages
-                }
-            eval_input_list.append(item)
-            traj_map[case_id] = item
+                eval_input_list.append(item)
+                traj_map[case_id] = item
+        else:
+            raise ValueError(f"用例 {case_id}，无法识别的用例schema")
 
-    eval_result = evaluator.evaluate("agent_memory", eval_input_list)
-    per_case_list = eval_result.get("per_case", [])
-
-    raw_count = len(eval_input_list)
-    report_count = eval_result.get("sample_size", -1)
-    raw_ids = {x.get("id") for x in eval_input_list if x.get("id") is not None}
-    report_ids = {c.get("id") for c in per_case_list if c.get("id") is not None}
-
-    print(f"\n[ConsistencyCheck][agent‑memory] raw_input={raw_count}, report.sample_size={report_count}")
-    if raw_count != report_count:
-        print(f"⚠️ WARNING agent‑memory：样本数量不一致 raw:{raw_count} vs report:{report_count}")
-    if raw_ids != report_ids:
-        print(f"⚠️ WARNING agent‑memory：用例ID集合不一致！raw_ids={raw_ids}, report_ids={report_ids}")
-
-    for case in per_case_list:
-        cid = case.get("id")
-        if cid in traj_map and "raw_case" not in case:
-            case["raw_case"] = traj_map[cid]["raw_case"]
-            case["messages"] = traj_map[cid]["messages"]
-
-    reporter.save_results("agent_memory_report", eval_result)
-    reporter.save_results("raw_results", eval_input_list)
-    print(f"✅ Agent‑memory评测完成 {len(per_case_list)} 条，multi‑turn pass_rate={eval_result['pass_rate(multi_turn_only)']}")
+    return eval_input_list, traj_map

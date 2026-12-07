@@ -73,7 +73,8 @@
         "id": "MEM-006",
         "gold_memory": "饮品只喝美式|不加糖不加奶|不喝碳酸饮料",
         "model_response": "你只喝美式，不加糖不加奶，不喝碳酸饮料",
-        "type": "recall"
+        "type": "recall",
+        "expected_judge_label": "recall"
     },
     {
         "id": "MEM-007",
