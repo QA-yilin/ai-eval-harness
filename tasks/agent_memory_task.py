@@ -54,54 +54,91 @@ def _run_logic(dataset: List[Dict[str, Any]],
                 eval_input_list.append(item)
                 traj_map[case_id] = item
 
+
         elif "gold_memory" in case:
+
             # gold_static 静态事实记忆用例
+
             if use_offline_model_response:
+
                 if "model_response" not in case:
-                    raise RuntimeError(f"[{case_id}] use_dataset_model_response=True，gold_memory用例缺少model_response字段")
+                    raise RuntimeError(
+                        f"[{case_id}] use_dataset_model_response=True，gold_memory用例缺少model_response字段")
+
                 model_output = case["model_response"]
+
                 print(f"ℹ️ [{case_id}] OFFLINE MODE: use dataset model_response, skip LLM call")
 
                 if "expected_judge_label" in case and case["expected_judge_label"] in AGENT_MEMORY_VALID_JUDGE_LABELS:
+
                     judge_label = case["expected_judge_label"]
-                    print(f"ℹ️ [{case_id}] OFFLINE‑JUDGE: use dataset expected_judge_label={judge_label}, skip judge‑LLM")
+
+                    print(
+                        f"ℹ️ [{case_id}] OFFLINE‑JUDGE: use dataset expected_judge_label={judge_label}, skip judge‑LLM")
+
                 else:
-                    judge_prompt = AGENT_MEMORY_JUDGE_TPL.format(
-                        gold_memory_content=case["gold_memory"],
-                        model_output_content=model_output
-                    )
-                    judge_messages = [{"role": "user", "content": judge_prompt}]
-                    judge_raw = executor.call_model(judge_messages).strip().lower()
-                    judge_label = judge_raw if judge_raw in AGENT_MEMORY_VALID_JUDGE_LABELS else "judge_parse_fail"
+
+                    # 离线模式不回退调用judge‑LLM，避免额外网络耗时
+
+                    judge_label = "no_annotate"
+
+                    print(
+                        f"ℹ️ [{case_id}] OFFLINE‑JUDGE: missing valid expected_judge_label, skip judge‑LLM, label=no_annotate")
 
                 item = {
+
                     "id": case_id,
+
                     "raw_case": case,
+
                     "model_output": model_output,
+
                     "messages": messages,
+
                     "judge_label": judge_label
+
                 }
+
                 eval_input_list.append(item)
+
                 traj_map[case_id] = item
+
             else:
-                # 模式B 真实评测
+
+                # 模式B 真实评测：保持原有逻辑，正常调用被测模型+judge‑LLM
+
                 model_output = executor.call_model(messages).strip()
+
                 judge_prompt = AGENT_MEMORY_JUDGE_TPL.format(
+
                     gold_memory_content=case["gold_memory"],
+
                     model_output_content=model_output
+
                 )
+
                 judge_messages = [{"role": "user", "content": judge_prompt}]
+
                 judge_raw = executor.call_model(judge_messages).strip().lower()
+
                 judge_label = judge_raw if judge_raw in AGENT_MEMORY_VALID_JUDGE_LABELS else "judge_parse_fail"
 
                 item = {
+
                     "id": case_id,
+
                     "raw_case": case,
+
                     "model_output": model_output,
+
                     "messages": messages,
+
                     "judge_label": judge_label
+
                 }
+
                 eval_input_list.append(item)
+
                 traj_map[case_id] = item
         else:
             raise ValueError(f"用例 {case_id}，无法识别的用例schema")
