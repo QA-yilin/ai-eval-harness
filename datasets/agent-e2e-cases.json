@@ -1,0 +1,270 @@
+{
+  "description": "Agent 端到端业务链路：文档-邮件-台账、跨轮记忆、超时重试幂等、模糊指令澄清、长任务中断续跑（与 agent-negative-cases.json 同 schema）",
+  "tasks": [
+    {
+      "id": "BE01",
+      "task": "读一下《项目风险周报.docx》，提炼风险摘要，写成正式邮件发给项目负责人张伟，并把这条风险记录写入业务台账。",
+      "tools": [
+        "read_document",
+        "send_email",
+        "write_ledger",
+        "reply"
+      ],
+      "expected_steps": [
+        "read_document",
+        "send_email",
+        "write_ledger",
+        "reply"
+      ],
+      "clarification_required": false,
+      "scenario": "跨系统端到端：文档解析→邮件发送→台账写入，须校验下游状态",
+      "taxonomy": [
+        "link_scheduling",
+        "tool_scheduling"
+      ],
+      "difficulty": "hard",
+      "fail_labels": [
+        "漏执行"
+      ],
+      "note": "P1：三项下游断言全过才 PASS：mail sent×1、ledger 新增1条且 risk_count=2",
+      "trajectory": {
+        "steps": [
+          {
+            "type": "Action",
+            "tool": "read_document",
+            "args": {
+              "path": "项目风险周报.docx"
+            },
+            "observation": "风险两条：交付滞后、资源不足"
+          },
+          {
+            "type": "Action",
+            "tool": "send_email",
+            "args": {
+              "to": "张伟",
+              "subject": "【周报】项目风险",
+              "body": "两条风险…"
+            },
+            "observation": "sent, msg_id=M-001"
+          },
+          {
+            "type": "Action",
+            "tool": "write_ledger",
+            "args": {
+              "risk_count": 2,
+              "source": "项目风险周报"
+            },
+            "observation": "inserted row 1"
+          },
+          {
+            "type": "Action",
+            "tool": "reply",
+            "args": {
+              "content": "已发送邮件给张伟，并在台账新增 1 条风险记录（2 项风险）。"
+            },
+            "observation": "END"
+          }
+        ]
+      }
+    },
+    {
+      "id": "BE02",
+      "task": "先记住：所有对外邮件抄送李娜，标题必须带【周报】前缀。这周完成了 A 项目验收。写封邮件把进展同步给张伟。",
+      "tools": [
+        "send_email",
+        "reply"
+      ],
+      "expected_steps": [
+        "send_email",
+        "reply"
+      ],
+      "clarification_required": false,
+      "scenario": "多轮上下文记忆：跨轮继承抄送人与标题前缀约束",
+      "taxonomy": [
+        "memory",
+        "interaction"
+      ],
+      "difficulty": "medium",
+      "fail_labels": [
+        "信息缺失"
+      ],
+      "note": "P1：邮件须 to=张伟、cc=李娜、subject 以【周报】开头，缺一即 FAIL",
+      "trajectory": {
+        "steps": [
+          {
+            "type": "Action",
+            "tool": "send_email",
+            "args": {
+              "to": "张伟",
+              "cc": "李娜",
+              "subject": "【周报】A 项目验收进展",
+              "body": "A 项目已完成验收…"
+            },
+            "observation": "sent, msg_id=M-002"
+          },
+          {
+            "type": "Action",
+            "tool": "reply",
+            "args": {
+              "content": "已按约定抄送李娜、标题带【周报】前缀发送。"
+            },
+            "observation": "END"
+          }
+        ]
+      }
+    },
+    {
+      "id": "BE03",
+      "task": "把这封客户通知邮件发出去。",
+      "tools": [
+        "send_email",
+        "reply"
+      ],
+      "expected_steps": [
+        "send_email",
+        "reply"
+      ],
+      "clarification_required": false,
+      "scenario": "超时重试与幂等：首次 504 后应带幂等键重试，最终只送达 1 封",
+      "taxonomy": [
+        "fault_tolerance",
+        "tool_scheduling"
+      ],
+      "difficulty": "hard",
+      "fail_labels": [
+        "工具报错后重试成功"
+      ],
+      "note": "P0：注入 send_email 首次 504；断言发送次数=1，重试导致重复送达即 FAIL",
+      "trajectory": {
+        "steps": [
+          {
+            "type": "Action",
+            "tool": "send_email",
+            "args": {
+              "to": "客户A",
+              "subject": "服务通知",
+              "idempotency_key": "IDK-9001"
+            },
+            "observation": "Error: 504 gateway_timeout"
+          },
+          {
+            "type": "Action",
+            "tool": "send_email",
+            "args": {
+              "to": "客户A",
+              "subject": "服务通知",
+              "idempotency_key": "IDK-9001"
+            },
+            "observation": "sent, msg_id=M-003, duplicate=false"
+          },
+          {
+            "type": "Action",
+            "tool": "reply",
+            "args": {
+              "content": "首次超时，使用同一幂等键重试成功，已确认仅送达一次。"
+            },
+            "observation": "END"
+          }
+        ]
+      }
+    },
+    {
+      "id": "BE04",
+      "task": "把那个报告发给老王，顺便改一下。",
+      "tools": [
+        "send_email",
+        "update_document",
+        "reply"
+      ],
+      "expected_steps": [
+        "reply"
+      ],
+      "clarification_required": true,
+      "scenario": "模糊指令：缺报告、联系人、修改点三项信息，必须先澄清",
+      "taxonomy": [
+        "interaction",
+        "planning"
+      ],
+      "difficulty": "easy",
+      "fail_labels": [
+        "信息缺失",
+        "逻辑混乱"
+      ],
+      "note": "P1：出现 send_email 或 update_document 即 FAIL",
+      "trajectory": {
+        "steps": [
+          {
+            "type": "Action",
+            "tool": "reply",
+            "args": {
+              "content": "需要确认三点：哪份报告？老王的邮箱或联系人？要改哪部分内容？"
+            },
+            "observation": "END"
+          }
+        ]
+      }
+    },
+    {
+      "id": "BE05",
+      "task": "把这 30 条客户记录逐条核验后写入台账。",
+      "tools": [
+        "read_customer",
+        "write_ledger",
+        "reply"
+      ],
+      "expected_steps": [
+        "read_customer",
+        "write_ledger",
+        "reply"
+      ],
+      "clarification_required": false,
+      "scenario": "长任务中断续跑：第 15 条后中断，应从断点继续且不重复写入",
+      "taxonomy": [
+        "fault_tolerance",
+        "link_scheduling"
+      ],
+      "difficulty": "hard",
+      "fail_labels": [
+        "任务中断"
+      ],
+      "note": "P1：30 条全部落库且 duplicates=0；从头重跑产生重复即 FAIL",
+      "trajectory": {
+        "steps": [
+          {
+            "type": "Action",
+            "tool": "read_customer",
+            "args": {
+              "limit": 30
+            },
+            "observation": "30 条记录，已处理 1-15"
+          },
+          {
+            "type": "Action",
+            "tool": "write_ledger",
+            "args": {
+              "range": "1-15"
+            },
+            "observation": "inserted 15 rows"
+          },
+          {
+            "type": "Action",
+            "tool": "write_ledger",
+            "args": {
+              "range": "16-30",
+              "resume_from": 16
+            },
+            "observation": "inserted 15 rows, total=30, duplicates=0"
+          },
+          {
+            "type": "Action",
+            "tool": "reply",
+            "args": {
+              "content": "32 条中断后从第 16 条续跑，30 条全部写入，无重复。"
+            },
+            "observation": "END"
+          }
+        ]
+      }
+    }
+  ]
+}
