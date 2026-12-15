@@ -33,9 +33,7 @@ results/
 workspace/
 memory_report.json
 
-#前端相关
-mcp‑tools/
+
 node_modules/
-ts/
 
 
