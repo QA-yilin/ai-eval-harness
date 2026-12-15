@@ -1,0 +1,60 @@
+name: agent-eval-gate
+
+on:
+  pull_request:
+    paths:
+      - "tasks/**"
+      - "datasets/**"
+      - "core/**"
+      - "tests/**"
+  push:
+    branches: [main]
+
+jobs:
+  eval-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install deps
+        run: |
+          python -m pip install -U pip
+          pip install -r requirements.txt
+
+      - name: Unit tests (evaluator, 不调大模型)
+        run: python -B -m pytest tests/ -v
+
+      - name: Dataset contract & taxonomy coverage
+        run: |
+          python tools/coverage_report.py datasets/ --recursive | tee coverage.json
+          python - <<'PY'
+          import json
+          cov = json.load(open("coverage.json", encoding="utf-8"))
+          assert not cov["missing_nodes"], f"taxonomy 覆盖不全: {cov['missing_nodes']}"
+          assert not cov["unlabeled_taxonomy"], "存在未标注 taxonomy 的用例"
+          assert not cov["unlabeled_fail_labels"], "存在未标注 fail_labels 的用例"
+          print("coverage", cov["taxonomy_coverage_rate"])
+          PY
+
+      - name: Agent negative eval (CI 门禁)
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+        run: python run.py --task agent-negative --model deepseek --dataset agent-negative
+
+      - name: Agent security eval
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+        run: python run.py --task agent-negative --model deepseek --dataset agent-security || true
+
+      - name: Upload result snapshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-results
+          path: results/
+          if-no-files-found: warn
+#（注：内容由AI生成）
