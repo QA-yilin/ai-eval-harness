@@ -2,13 +2,16 @@ certifi==2026.7.22
 charset-normalizer==3.5.2
 idna==3.20
 lxml==6.1.3
-python-docx==1.2.0
+pillow==12.3.0
+#python-docx==1.2.0
 PyYAML==6.0.3
 requests==2.34.2
 typing_extensions==4.16.0
 urllib3==2.8.0
 python-dotenv==1.2.4
+# 开发/统计/异步/可视化
 pandas==3.1.1
 streamlit==1.67.0
 plotly==7.1.0
 aiohttp==3.14.5
+pytest==9.2.0
